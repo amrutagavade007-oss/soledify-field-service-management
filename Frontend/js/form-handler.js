@@ -1,11 +1,3 @@
-/* Survey definitions: 25 company/flow-chart/suggested parameters per survey.
-   Param: [key, label, spec, optional?, condition?]
-   Spec tokens joined by "+", each "type:opt1|opt2@Sub-label":
-   a auto | t text | to optional text | x textarea | ph phone | n number >=0 | N number >0 | d date
-   s select | m multi-select | y yes/no (No asks r/p) | Y yes/no (Yes asks r/p) | pf pass/fail (Fail asks r/p)
-   pfg pass/fail group | r remarks | g signature | gps location | ci check-in/out | cnt cleaning counter
-   FILES: p photo | po optional photo | u upload (photo or PDF) | k sketch photo | c camera photos (opt = one tile each) | v video
-   Field keys sent to the API are <key>_<position>, e.g. roofType_0, earthR_0. */
 const SV = {
 pre:{title:'Pre-installation survey',steps:[
  ['Visit and customer',[
@@ -27,9 +19,9 @@ pre:{title:'Pre-installation survey',steps:[
   ['supply','Electrical check: supply type and voltage','s:Single phase 230V|Three phase 415V'],
   ['load','Electrical check: sanctioned load / contract demand','N@Load+s:kW|kVA@Unit'],
   ['meter','Electrical check: meter and main panel location and condition','p+t@Location and condition'],
-  ['bills','Electrical bills (last 12 months)','u'],
+  ['bills','Electrical bills ','u'],
   ['consume','Average monthly consumption (kWh)','N'],
-  ['earthing','Earthing details (existing earthing)','s:Good|Needs repair|Not available+p']]],
+  ['earthing','Earthing details (existing earthing)','s:Good|Needs repair|Not available+po']]],
  ['Plant layout',[
   ['invLoc','Proposed inverter location','p+t@Location notes'],
   ['cable','Proposed cable route and injection point','k']]],
@@ -37,29 +29,30 @@ pre:{title:'Pre-installation survey',steps:[
   ['photos','Site photos (mandatory set, time-stamped)','c:Front|Roof|Shade|Meter|Panel|Earthing'],
   ['videos','Site videos (walkthrough)','v',1]]],
  ['Sign-off',[
-  ['custReq','Customer requirements and customer signature','x@Customer requirements+g@Customer signature'],
+  ['custReq','Customer requirements','x'],
   ['status','Survey report status and handoff to quotation','s:Ready for review|Needs revisit@Report status+y@Hand off findings to the quotation team?']]]]},
 post:{title:'Post-installation survey',steps:[
  ['Installation',[
   ['visit','Visit ID, date and technician','a+t@Technician name'],
   ['plant','Plant ID, customer and site','a'],
+  ['gps','GPS location (captured at site)','gps'],
   ['instDate','Installation completion date','d'],
   ['kwp','Installed capacity (kWp)','N'],
   ['equip','Equipment details (panel, inverter make, model, serial)','t@Panel make, model, serial+t@Inverter make, model, serial'],
   ['layout','Panel count and layout compared with the approved pre-survey','N@Panels installed+y@Layout matches the approved pre-survey?']]],
  ['Array and roof',[
   ['arrayArea','Area covered by the solar array (m²)','N'],
-  ['spaceLeft','Space available (remaining / for expansion)','n@Space (m²)+p'],
-  ['roofAfter','Roof assessment after installation (leakage, sealing, drilling)','s:Good|Leakage|Sealing needed|Drilling damage+p'],
+  ['spaceLeft','Space available (remaining / for expansion)','n@Space (m²)'],
+  ['roofAfter','Roof assessment after installation (leakage, sealing, drilling)','s:Good|Leakage|Sealing needed|Drilling damage'],
   ['angle','Panel angle as installed (degrees)','n'],
-  ['panelCond','Inspection: panel physical condition (cracks, damage)','s:Good|Cracks|Damaged+p']]],
+  ['panelCond','Inspection: panel physical condition (cracks, damage)','s:Good|Cracks|Damaged']]],
  ['Electrical',[
   ['room','Electrical space / room condition','s:Good|Needs attention|Unsafe+p'],
   ['wiring','Electrical check: DC / AC wiring, cable route and junction box','s:Good|Needs attention|Not satisfactory+p'],
-  ['meterConn','Electrical check: meter and main panel connection','p+t@Notes'],
-  ['invInst','Inverter installation and location','p+t@Notes'],
-  ['inject','Injection point details and location','t@Details+p'],
-  ['earthLoc','Earthing location','p+t@Notes'],
+  ['meterConn','Electrical check: meter and main panel connection','p+to@Notes'],
+  ['invInst','Inverter installation and location','p+to@Notes'],
+  ['inject','Injection point details and location','to@Details+p'],
+  ['earthLoc','Earthing location','po'],
   ['earthR','Earthing resistance reading (Ω)','N']]],
  ['Protection and commissioning',[
   ['prot','Protection devices (MCB, SPD, fuse) and lightning arrester','pfg:MCB|SPD|Fuse|Lightning arrester'],
@@ -67,10 +60,10 @@ post:{title:'Post-installation survey',steps:[
   ['sched','Maintenance schedule set up (frequency and first due date)','s:Monthly|Quarterly|Half-yearly|Yearly@Frequency+d@First due date'],
   ['reqMet','Customer requirements met (compared with the pre-survey)','y+r']]],
  ['Photos and videos',[
-  ['photos','Photos (as built, time-stamped)','c:Array|Inverter|Meter|Earthing|Injection point'],
+  ['photos','Site Photos (as built, time-stamped)','p'],
   ['videos','Videos (plant walkthrough)','v']]],
  ['Handover',[
-  ['handoff','Post-survey report, handoff and customer signature','s:Ready for review|Pending work@Report status+g@Customer signature']]]]},
+  ['handoff','Post-survey status','s:Ready for review|Pending work@Report status']]]]},
 om:{title:'Maintenance survey',steps:[
  ['Visit',[
   ['visit','Visit ID, date and O&M technician / team','a+t@Technician / team'],
@@ -101,7 +94,7 @@ om:{title:'Maintenance survey',steps:[
   ['issues','Issues found and parts replaced','x+po@Photo (optional)'],
   ['action','Corrective action taken / follow-up visit needed','x@Corrective action taken (write None if nothing)+y@Follow-up visit needed?']]],
  ['Sign-off and reports',[
-  ['feedback','Customer feedback and signature','x@Customer feedback+g@Customer signature'],
+  ['feedback','Customer feedback','x'],
   ['report','Maintenance report: sent quarterly through WhatsApp, and yearly','s:Not due|Pending|Sent@Status+d@Date'],
   ['recip','Reporting schedule and recipient','s:O&M team|Management|Customer']]]]}
 };
@@ -147,7 +140,7 @@ const mk=([k,l,spec,opt,cond])=>{const c=spec.split('+').map((tok,i)=>{const[h,l
 const slots=x=>x.t==='c'&&x.o.length?x.o.map((c,j)=>[x.k+'.'+j,c]):[[x.k,'']];
 const vis=pa=>!pa.cond||D[pa.cond[0]]===pa.cond[1];
 const shown=(pa,x)=>pa.tv&&(x.t==='r'||x.t==='p')?D[pa.tr.k]===pa.tv:true;
-const vs=i=>i<P.length&&P[i].ps.some(vis);
+const vs = i => i >= 0 && i < P.length && P[i].ps.some(vis);
 const go=(i,d)=>{while(i>=0&&i<P.length&&!vs(i))i+=d;return i};
 const fkey=k=>dk(cur.id,cur.type)+'|'+k;
 const rad=(k,o,v)=>`<div class="opts">${o.map(z=>`<label><input type="radio" name="${k}" data-k="${k}" value="${z}" ${v===z?'checked':''}>${z}</label>`).join('')}</div>`;
@@ -157,6 +150,13 @@ async function survey(){
  const ty=document.body.dataset.type;cur=MOCK.find(v=>v.id===p.get('cust')&&v.type===ty);
  if(!cur){G('root').innerHTML='<h2>Visit not found</h2><p>Open a visit from the dashboard.</p><br><a class="btn" href="dashboard.html">Back to dashboard</a>';return}
  G('ttl').textContent=SV[cur.type].title;net();addEventListener('online',net);addEventListener('offline',net);
+ console.log('CURRENT SURVEY TYPE:', cur.type);
+
+SV[cur.type].steps.forEach(([section, fields], sectionIndex) => {
+    fields.forEach((field, fieldIndex) => {
+        if (!Array.isArray(field) || typeof field[2] !== 'string') {
+            console.error('BROKEN FIELD:', {
+                section,sectionIndex,fieldIndex,field}); }});});
  P=SV[cur.type].steps.map(([t,ps])=>({t,ps:ps.map(mk)}));
  console.log('Survey answer keys:', P.flatMap(s => s.ps.flatMap(pa => pa.c.map(x => x.k))));
  const d=LS.g(dk(cur.id,cur.type));D=d?d.D:{};F={};

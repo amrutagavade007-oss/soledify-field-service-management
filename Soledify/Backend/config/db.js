@@ -12,4 +12,15 @@ const pool = mysql.createPool({
     queueLimit: 0
 });
 
+// Test MySQL connection
+pool.getConnection()
+    .then(connection => {
+        console.log("MySQL connection successful!");
+        connection.release();
+    })
+    .catch(error => {
+        console.error("MYSQL ERROR:", error.code);
+        console.error("ERROR MESSAGE:", error.message);
+    });
+
 module.exports = pool;

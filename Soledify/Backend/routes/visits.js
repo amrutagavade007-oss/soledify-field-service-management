@@ -215,7 +215,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // CREATE a new visit
-router.post(
+(
     "/",
     [
         body("site_id").isInt({ min: 1 }),
