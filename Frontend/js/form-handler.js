@@ -210,12 +210,123 @@ function onInput(e){const t=e.target,k=t.dataset.k;if(!k)return;if(t.type==='fil
  D[k]=t.type==='checkbox'?$$(`[data-k="${k}"]:checked`,G('fm')).map(x=>x.value):t.value;
  const pc=t.closest('.pc');if(pc)pc.classList.remove('bad');
  P[step].ps.forEach(pa=>{G('p_'+pa.k).hidden=!vis(pa);pa.c.forEach(x=>{G('c_'+x.k).hidden=!shown(pa,x)})});save(1)}
-function onClick(e){const d=e.target.dataset;
- if(d.rm){const[k,i]=d.rm.split('|');F[k].splice(+i,1);th(k);fput(fkey(k),F[k])}
- if(d.clr){D[d.clr]='';const c=document.querySelector(`[data-sig="${d.clr}"]`);c.getContext('2d').clearRect(0,0,c.width,c.height);save(1)}
- if(d.gps)geo(c=>{const el=document.querySelector(`[data-k="${d.gps}"]`);if(c){D[d.gps]=c;el.value=c;save(1)}else G('e_'+d.gps.split('_')[0]).textContent='Location unavailable. Allow location access or type the coordinates.'});
- if(d.ci)geo(c=>{D[d.ci]=new Date().toLocaleString('en-IN')+(c?` @ ${c}`:'');G('ci_'+d.ci).value=D[d.ci];save(1)})}
-function geo(cb){if(!navigator.geolocation)return cb(null);navigator.geolocation.getCurrentPosition(p=>cb(`${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`),()=>cb(null),{timeout:6000})}
+
+function onClick(e) {
+    const d = e.target.dataset;
+
+    if (d.rm) {
+        const [k, i] = d.rm.split('|');
+        F[k].splice(+i, 1);
+        th(k);
+        fput(fkey(k), F[k]);
+    }
+
+    if (d.clr) {
+        D[d.clr] = '';
+        const c = document.querySelector(`[data-sig="${d.clr}"]`);
+        c.getContext('2d').clearRect(0, 0, c.width, c.height);
+        save(1);
+    }
+
+    // Capture GPS and display readable address
+    if (d.gps) {
+        geo(location => {
+            const el = document.querySelector(
+                `[data-k="${d.gps}"]`
+            );
+
+            if (location) {
+                D[d.gps] = location.address ||
+                    `Address unavailable (${location.coordinates})`;
+
+                D[d.gps + '_coords'] = location.coordinates;
+
+                el.value = D[d.gps];
+
+                const meta = G(`gps_meta_${d.gps}`);
+
+                if (meta) {
+                    meta.textContent =
+                        `Coordinates: ${location.coordinates}`;
+                }
+
+                save(1);
+            } else {
+                G('e_' + d.gps.split('_')[0]).textContent =
+                    'Location unavailable. Allow location access.';
+            }
+        });
+    }
+
+    // Maintenance check-in and check-out
+    if (d.ci) {
+        geo(location => {
+            const time = new Date().toLocaleString('en-IN');
+
+            D[d.ci] = time + (
+                location
+                    ? ` @ ${location.address} (${location.coordinates})`
+                    : ' @ GPS unavailable'
+            );
+
+            G('ci_' + d.ci).value = D[d.ci];
+
+            save(1);
+        });
+    }
+}
+
+
+function geo(cb) {
+    if (!navigator.geolocation) {
+        return cb(null);
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        async p => {
+            const lat = p.coords.latitude.toFixed(5);
+            const lon = p.coords.longitude.toFixed(5);
+
+            const coordinates = `${lat}, ${lon}`;
+
+            try {
+                const response = await fetch(
+                    `${API_BASE}/api/reverse-geocode?lat=${lat}&lon=${lon}`
+                );
+
+                const result = await response.json();
+
+                cb({
+                    coordinates,
+                    address: result.success
+                        ? result.address
+                        : null
+                });
+
+            } catch (error) {
+                console.error("Address lookup failed:", error);
+
+                // Keep GPS coordinates even if address lookup fails
+                cb({
+                    coordinates,
+                    address: null
+                });
+            }
+        },
+
+        error => {
+            console.error("GPS error:", error.message);
+            cb(null);
+        },
+
+        {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0
+        }
+    );
+}
+
 
 async function addF(inp){const k=inp.dataset.k,bad=[];
  for(const f of inp.files){const ok=inp.accept.split(',').some(a=>a.endsWith('/*')?f.type.startsWith(a.slice(0,-1)):f.type===a),mx=f.type.startsWith('video')?100:25;
@@ -242,7 +353,28 @@ function chk(pa){if(!vis(pa)||pa.opt)return'';
   else if(['y','Y','pf'].includes(t)){if(!v)m='Choose an answer'}
   else if(t==='pfg'){if(x.o.some((_,j)=>!D[x.k+'.'+j]))m='Mark every item Pass or Fail'}
   else if(t==='g'){if(!v)m='Signature required'}
-  else if(t==='gps'){if(!(v||'').trim())m='Capture the location'}
+ 
+else if(t==='gps') {
+    const coords = D[x.k + '_coords'] || '';
+    h = `
+        <div class="row">
+            <input
+                data-k="${x.k}"
+                value="${esc(v)}"
+                placeholder="Location address"
+            >
+            <button
+                type="button"
+                class="btn s"
+                data-gps="${x.k}"
+            >
+                Capture location
+            </button>
+        </div>
+        <small id="gps_meta_${x.k}">
+            ${coords ? 'Coordinates: ' + esc(coords) : ''}
+        </small>`;}
+
   else if(t==='ci'){if(!D[x.k+'.in']||!D[x.k+'.out'])m='Record both check-in and check-out'}
   else if(ACC[t]&&t!=='po'){const ms=slots(x).filter(([k])=>!(F[k]||[]).length).map(s=>s[1]);if(ms.length)m=t==='v'?'Add a video':ms[0]?'Add photos for: '+ms.join(', '):`Add at least one ${t==='u'?'file':'photo'}`}
   if(m)return m}
