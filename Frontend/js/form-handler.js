@@ -12,25 +12,24 @@ pre:{title:'Pre-installation survey',steps:[
   ['space','Available space for panels (m²)','N'],
   ['roofCond','Roof assessment: condition (leakage, cracks, corrosion)','s:Good|Leakage|Cracks|Corrosion+r'],
   ['facing','Roof direction (facing)','s:North|North-East|East|South-East|South|South-West|West|North-West'],
-  ['dims','Roof assessment: dimensions and sketch','t@Length × width (m)+k@Sketch'],
-  ['shade','Shading sources (trees, buildings, tanks, etc.)','m:Trees|Buildings|Water tank|Other|None+po@Shading photo'],
-  ['access','Roof access','s:Stairs|Ladder|Crane needed']]],
+ ['dims','Roof assessment: dimensions and sketch','t@Length × width (m)'],
+  ['shade','Shading sources (trees, buildings, tanks, etc.)','m:Trees|Buildings|Water tank|Other|None'],
+  ['access','Roof access','s:Stairs|Ladder|Others']]],
  ['Electrical',[
   ['supply','Electrical check: supply type and voltage','s:Single phase 230V|Three phase 415V'],
   ['load','Electrical check: sanctioned load / contract demand','N@Load+s:kW|kVA@Unit'],
-  ['meter','Electrical check: meter and main panel location and condition','p+t@Location and condition'],
+['meter','Electrical check: meter and main panel','po'],
   ['bills','Electrical bills ','u'],
   ['consume','Average monthly consumption (kWh)','N'],
   ['earthing','Earthing details (existing earthing)','s:Good|Needs repair|Not available+po']]],
  ['Plant layout',[
-  ['invLoc','Proposed inverter location','p+t@Location notes'],
+  ['invLoc','Proposed inverter location','p'],
   ['cable','Proposed cable route and injection point','k']]],
- ['Photos and videos',[
-  ['photos','Site photos (mandatory set, time-stamped)','c:Front|Roof|Shade|Meter|Panel|Earthing'],
-  ['videos','Site videos (walkthrough)','v',1]]],
+['Photos and videos', [['photos', 'Site photos', 'c', 0],['videos', 'Site videos (walkthrough)', 'v',1]]],
  ['Sign-off',[
-  ['custReq','Customer requirements','x'],
-  ['status','Survey report status and handoff to quotation','s:Ready for review|Needs revisit@Report status+y@Hand off findings to the quotation team?']]]]},
+  ['custReq','Customer requirements and expectations','x',1],
+  ['status','Survey report status and handoff to quotation','s:Ready for review|Needs revisit@Report status+y@Hand off findings to the quotation team?']
+]]]},
 post:{title:'Post-installation survey',steps:[
  ['Installation',[
   ['visit','Visit ID, date and technician','a+t@Technician name'],
@@ -39,7 +38,7 @@ post:{title:'Post-installation survey',steps:[
   ['instDate','Installation completion date','d'],
   ['kwp','Installed capacity (kWp)','N'],
   ['equip','Equipment details (panel, inverter make, model, serial)','t@Panel make, model, serial+t@Inverter make, model, serial'],
-  ['layout','Panel count and layout compared with the approved pre-survey','N@Panels installed+y@Layout matches the approved pre-survey?']]],
+ ['layout','Panel count and layout compared with the approved pre-survey','N@Panels installed+y@Layout matches the approved pre-survey?+r@Note'] ]],
  ['Array and roof',[
   ['arrayArea','Area covered by the solar array (m²)','N'],
   ['spaceLeft','Space available (remaining / for expansion)','n@Space (m²)'],
@@ -160,6 +159,7 @@ SV[cur.type].steps.forEach(([section, fields], sectionIndex) => {
  P=SV[cur.type].steps.map(([t,ps])=>({t,ps:ps.map(mk)}));
  console.log('Survey answer keys:', P.flatMap(s => s.ps.flatMap(pa => pa.c.map(x => x.k))));
  const d=LS.g(dk(cur.id,cur.type));D=d?d.D:{};F={};
+ if(cur.type==='om'){if(!D.checkin_0&&D.checkio_0?.in)D.checkin_0=D.checkio_0.in;if(!D.checkout_0&&D.checkio_0?.out)D.checkout_0=D.checkio_0.out}
  const subs=(LS.g('soledify_submissions')||[]).filter(s=>s.customerId===cur.id&&s.type==='om').length;
  const jobs=[];
  P.forEach(s=>s.ps.forEach(pa=>pa.c.forEach(x=>{
@@ -176,7 +176,7 @@ function rc(x,pa){const v=D[x.k]??'',t=x.t,L=x.l&&!['pfg','c'].includes(t)?`<div
  if(t==='a')h=`<input class="ro" readonly value="${esc(v)}">`;
  else if(t==='cnt')h=`<input class="ro" readonly value="Check ${v} of 24 this year">`;
  else if(['t','to','ph'].includes(t))h=`<input data-k="${x.k}" type="${t==='ph'?'tel':'text'}" value="${esc(v)}" ${t==='ph'?'inputmode="tel" placeholder="10-digit mobile number"':''}>`;
- else if(t==='x'||t==='r')h=`<textarea data-k="${x.k}" rows="3" placeholder="${t==='r'?'Remarks':''}">${esc(v)}</textarea>`;
+else if(t==='x'||t==='r'){const placeholder=pa.k==='custReq'?"Enter the customer's electricity needs, preferred solar capacity, backup requirements, and other expectations.":t==='r'?'Remarks':'';h=`<textarea data-k="${x.k}" rows="3" placeholder="${placeholder}">${esc(v)}</textarea>`;}
  else if(t==='n'||t==='N')h=`<input data-k="${x.k}" type="number" inputmode="decimal" step="any" min="0" value="${esc(v)}">`;
  else if(t==='d')h=`<input data-k="${x.k}" type="date" value="${esc(v)}">`;
  else if(t==='s')h=`<select data-k="${x.k}"><option value="">Select…</option>${x.o.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
@@ -345,12 +345,13 @@ function save(q){LS.s(dk(cur.id,cur.type),{D,t:Date.now()});const e=G('svt');if(
 function chk(pa){if(!vis(pa)||pa.opt)return'';
  for(const x of pa.c){if(!shown(pa,x))continue;const t=x.t,v=D[x.k],nm=x.l.replace(/ \(.*\)/,''),z=+v;let m='';
   if(t==='t'||t==='x'){if(!(v||'').trim())m=`Fill in ${nm||'this field'}`}
-  else if(t==='r'){if(pa.tv&&!(v||'').trim())m='Add remarks for this answer'}
+  else if(t==='r'){if(pa.tv&&D[pa.tr.k]===pa.tv&&!(v||'').trim())m='Add remarks for this answer'}
   else if(t==='ph'){if(!/^\+?[\d\s-]{10,14}$/.test(v||''))m='Enter a valid contact number'}
   else if(t==='n'||t==='N'){if(v===''||v==null||isNaN(z)||z<0||(t==='N'&&z===0))m=`Enter ${t==='N'?'a number above 0':'a number (0 or more)'}${nm?' for '+nm:''}`}
   else if(t==='d'||t==='s'){if(!v)m=`${t==='d'?'Pick a date':'Select an option'}${nm?' for '+nm:''}`}
   else if(t==='m'){if(!(v||[]).length)m='Select at least one option'}
   else if(['y','Y','pf'].includes(t)){if(!v)m='Choose an answer'}
+  else if(x.k==='reqMet'&&v==='No'&&!(D[x.k+'_remarks']||'').trim())m='Explain why the customer requirements were not met';
   else if(t==='pfg'){if(x.o.some((_,j)=>!D[x.k+'.'+j]))m='Mark every item Pass or Fail'}
   else if(t==='g'){if(!v)m='Signature required'}
  
